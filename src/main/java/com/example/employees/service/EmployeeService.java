@@ -54,16 +54,18 @@ public class EmployeeService {
                 .map(this::toResponse).toList();
     }
 
-    public EmployeeResponse create(EmployeeRequest request) {
+    public EmployeeResponse create(EmployeeRequest request, Long ownerId) {
         Employee employee = new Employee();
+        employee.setOwnerId(ownerId);
         apply(employee, request);
         Employee saved = employeeRepository.save(employee);
         log.info("Створено співробітника id={}", saved.getId());
         return toResponse(saved);
     }
 
-    public EmployeeResponse update(Long id, EmployeeRequest request) {
+    public EmployeeResponse update(Long id, EmployeeRequest request, Long ownerId, boolean admin) {
         Employee employee = getEmployee(id);
+        checkOwner(employee, ownerId, admin);
         apply(employee, request);
         log.info("Оновлено співробітника id={}", id);
         return toResponse(employeeRepository.save(employee));
@@ -75,8 +77,9 @@ public class EmployeeService {
         log.info("Видалено співробітника id={}", id);
     }
 
-    public EmployeeResponse addToProject(Long employeeId, Long projectId) {
+    public EmployeeResponse addToProject(Long employeeId, Long projectId, Long ownerId, boolean admin) {
         Employee employee = getEmployee(employeeId);
+        checkOwner(employee, ownerId, admin);
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Проєкт", projectId));
         employee.getProjects().add(project);
@@ -86,6 +89,10 @@ public class EmployeeService {
 
     // ---------- допоміжні методи ----------
 
+    private void checkOwner(Employee employee, Long ownerId, boolean admin) {
+        if (!admin && !java.util.Objects.equals(employee.getOwnerId(), ownerId))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"Only owner or admin may modify employee");
+    }
     private Employee getEmployee(Long id) {
         return employeeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Співробітника", id));

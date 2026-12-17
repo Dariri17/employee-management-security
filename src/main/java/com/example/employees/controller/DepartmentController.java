@@ -42,4 +42,8 @@ public class DepartmentController {
     public List<EmployeeResponse> getEmployees(@PathVariable Long id) {
         return employeeService.findByDepartment(id);
     }
+    private Department find(Long id) { return departmentRepository.findById(id).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND,"Department not found")); }
+    @GetMapping("/{id}") public DepartmentResponse get(@PathVariable Long id) { var d=find(id); return new DepartmentResponse(d.getId(), d.getName()); }
+    @PutMapping("/{id}") public DepartmentResponse update(@PathVariable Long id,@Valid @RequestBody DepartmentRequest request) { var d=find(id); d.setName(request.name()); d=departmentRepository.save(d); return new DepartmentResponse(d.getId(), d.getName()); }
+    @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@PathVariable Long id) { var d=find(id); departmentRepository.delete(d); }
 }

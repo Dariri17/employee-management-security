@@ -37,11 +37,17 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handleIntegrity(DataIntegrityViolationException ex) {
-        log.warn("Порушення цілісності даних: {}", ex.getMostSpecificCause().getMessage());
+        log.warn("Порушення цілісності даних");
         return build(HttpStatus.CONFLICT,
                 "Порушення цілісності даних (дублікат значення або наявні пов'язані записи)");
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Map<String,Object>> handleStatus(org.springframework.web.server.ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("status",ex.getStatusCode().value(),"message",java.util.Objects.toString(ex.getReason(),"Error")));
+    }
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String,Object>> malformed() { return build(HttpStatus.BAD_REQUEST,"Invalid JSON"); }
     private ResponseEntity<Map<String, Object>> build(HttpStatus status, String message) {
         return ResponseEntity.status(status).body(body(status, message));
     }

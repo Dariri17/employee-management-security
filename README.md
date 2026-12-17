@@ -1,26 +1,44 @@
-# Лабораторна робота №2 — User Management
+# Контрольна робота — Employee Management Security
 Ковальчук Дар’я Миколаївна, ЗУП-241. Варіант 1.
-Java 17, Spring Boot, Spring MVC, Spring Security, JWT (HS256), JPA, H2, SLF4J/Logback.
+Java 17, Spring Boot, MVC, JPA, H2, Security, JWT HS256, BCrypt, SLF4J.
 
 ## Запуск у Codespaces
-У терміналі виконайте `read -s -p 'Admin password: ' ADMIN_PASSWORD; export ADMIN_PASSWORD; echo` (введіть власний тестовий пароль від 8 символів), потім `mvn spring-boot:run`. Сервер слухає localhost:8080. H2 та ключ JWT створюються заново при кожному запуску. Паролі зберігаються як BCrypt-хеші. Не використовуйте реальні паролі. Для навчального локального запуску, не для production.
+```bash
+read -s -p 'Admin password: ' ADMIN_PASSWORD; export ADMIN_PASSWORD; echo
+mvn spring-boot:run
+```
+Введіть тестовий пароль від 8 символів. H2 та ключ JWT створюються заново при запуску. Не публікуйте паролі або токени. Навчальний локальний сервер, не production.
 
-## Тестування
-У другому терміналі або Postman (через приватний forwarded port Codespaces) виконайте запити. Для JSON встановіть Content-Type: application/json. Для захищених запитів — Authorization: Bearer TOKEN. Токени діють одну годину. Не публікуйте токени або паролі на скріншотах.
+## API
+| Метод | Шлях | Доступ |
+|---|---|---|
+| POST | /api/auth/register | всі |
+| POST | /api/auth/login | всі |
+| GET, PUT | /api/users/me | власний профіль |
+| GET | /api/users | ADMIN |
+| PUT | /api/users/{id}/role | ADMIN |
+| GET | /api/departments, /api/projects, /api/employees | USER, ADMIN |
+| POST, PUT, DELETE | /api/departments, /api/projects (PUT/DELETE з id) | ADMIN |
+| GET | /api/departments/{id}/employees | USER, ADMIN |
+| POST | /api/employees | USER, ADMIN |
+| PUT | /api/employees/{id} | власник або ADMIN |
+| DELETE | /api/employees/{id} | ADMIN |
+| POST | /api/employees/{id}/projects/{projectId} | власник або ADMIN |
 
-| Метод | Шлях | JSON / доступ | Очікуваний статус |
-|---|---|---|---|
-| POST | /api/auth/register | {"username":"ivan","email":"ivan@example.test","password":"TestPass123"} | 201 |
-| POST | /api/auth/login | {"username":"ivan","password":"TestPass123"} | 200 |
-| POST | /api/auth/login | username admin, власний пароль запуску | 200 |
-| GET | /api/users | без токена | 401 |
-| GET | /api/users | токен ivan | 403 |
-| GET | /api/users/me | токен ivan | 200 |
-| GET | /api/users | токен admin | 200 |
-| PUT | /api/users/2/role | {"role":"ADMIN"}, токен admin | 200 |
-| PUT | /api/users/2 | {"email":"new@example.test"}, токен admin | 200 |
-| POST | /api/auth/register | {} | 400 |
-| GET | /api/users/999 | токен admin | 404 |
-| DELETE | /api/users/2 | токен admin | 204 |
+Власник співробітника — обліковий запис, який створив запис; ownerId встановлюється сервером. Роль при реєстрації завжди USER. JWT діє одну годину.
 
-ID 2 очікується для першого зареєстрованого користувача; перевірте фактичний ID у відповіді. Роль перевіряється за поточним записом у БД. Логи містять метод, шлях та статус, без паролів і токенів.
+## Тестування у другому терміналі
+```bash
+curl -i -X POST localhost:8080/api/auth/register -H 'Content-Type: application/json' -d '{"username":"ivan","email":"ivan@example.test","password":"TestPass123"}'
+USER_TOKEN=$(curl -s -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' -d '{"username":"ivan","password":"TestPass123"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+curl -i localhost:8080/api/employees
+curl -i -X POST localhost:8080/api/departments -H "Authorization: Bearer $USER_TOKEN" -H 'Content-Type: application/json' -d '{"name":"IT"}'
+read -s -p 'Admin password: ' ADMIN_PASS; echo
+ADMIN_TOKEN=$(printf '%s' "$ADMIN_PASS" | python3 -c 'import json,sys; print(json.dumps({"username":"admin","password":sys.stdin.read()}))' | curl -s -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' -d @- | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])'); unset ADMIN_PASS
+curl -i -X POST localhost:8080/api/departments -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -d '{"name":"IT"}'
+curl -i -X POST localhost:8080/api/projects -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -d '{"name":"CRM","description":"Corporate project"}'
+curl -i -X POST localhost:8080/api/employees -H "Authorization: Bearer $USER_TOKEN" -H 'Content-Type: application/json' -d '{"firstName":"Ivan","lastName":"Petrenko","email":"employee@example.test","position":"Developer","salary":30000,"departmentId":1}'
+curl -i -X POST localhost:8080/api/employees/1/projects/1 -H "Authorization: Bearer $USER_TOKEN"
+curl -i localhost:8080/api/departments/1/employees -H "Authorization: Bearer $USER_TOKEN"
+```
+Очікувані статуси: 201, 401 без JWT, 403 для USER при створенні відділу, 200 для читання та призначення проєкту. ID наведені для чистої бази. Перевірте також 400 (некоректні дані), 404 (відсутній запис), 409 (конфлікт), 204 (видалення).

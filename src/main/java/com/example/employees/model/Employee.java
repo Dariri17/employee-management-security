@@ -9,6 +9,11 @@ import java.util.Set;
 @Table(name = "employees")
 public class Employee {
 
+    @Column(nullable = false)
+    private Long ownerId;
+    public Long getOwnerId() { return ownerId; }
+    public void setOwnerId(Long ownerId) { this.ownerId = ownerId; }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
